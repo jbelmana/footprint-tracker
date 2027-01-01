@@ -1,5 +1,7 @@
 # Footprint
 
+[![tests](https://github.com/jbelmana/footprint-tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/jbelmana/footprint-tracker/actions/workflows/tests.yml)
+
 People-search sites list your home address, your phone number and your relatives for anyone who types in your name. Most of them will take a listing down if you ask. Many put it back a few months later.
 
 Footprint keeps track of that work for you and your family. It knows 39 sites and registries, builds the search links for each person, records what you sent and when, and tells you when to look again. Everything stays in files on your own computer.
