@@ -1,0 +1,13 @@
+{
+  "id": "person-02",
+  "role": "parent",
+  "legal_name": { "first": "Otis", "last": "Exampleton" },
+  "emails": ["otis@example.com"],
+  "phones": [],
+  "addresses": [
+    { "line": "2 Sample Row", "city": "Tampa", "state": "FL", "zip": "00000", "from": "1998", "to": null, "current": true }
+  ],
+  "usernames": [],
+  "relatives": ["person-01"],
+  "notes": "Invented for the demo."
+}

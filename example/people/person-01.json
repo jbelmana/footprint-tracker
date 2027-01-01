@@ -1,0 +1,14 @@
+{
+  "id": "person-01",
+  "role": "self",
+  "legal_name": { "first": "Nell", "middle": "Q", "last": "Exampleton" },
+  "emails": ["nell@example.com", "old-nell@example.com"],
+  "phones": ["305-555-0142"],
+  "addresses": [
+    { "line": "9 Sample Row", "city": "Miami", "state": "FL", "zip": "00000", "from": "2016", "to": "2021", "current": false },
+    { "line": "4 Placeholder Way", "city": "Miami", "state": "FL", "zip": "00000", "from": "2021", "to": null, "current": true }
+  ],
+  "usernames": ["nellmakespots"],
+  "relatives": ["person-02"],
+  "notes": "Invented for the demo."
+}

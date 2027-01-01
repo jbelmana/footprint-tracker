@@ -1,0 +1,7 @@
+# Everything personal lives in here and never goes into git.
+/vault/
+
+/node_modules/
+/dist/
+.env
+.DS_Store

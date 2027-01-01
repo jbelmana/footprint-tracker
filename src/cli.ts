@@ -1,0 +1,88 @@
+// The same tracker from a terminal.
+import { parseArgs } from "node:util";
+import { listBrokers, searchUrl } from "./core/brokers.ts";
+import { InvalidChange, isDue, localToday, type Row, STATUSES } from "./core/lifecycle.ts";
+import { findPerson } from "./core/people.ts";
+import { addRow, listRows, NotFound, recheckRow, seedRows, updateRow } from "./core/tracker.ts";
+import { openVault } from "./core/vault.ts";
+
+const USAGE = `bun run cli <command>
+
+  links <person>                       search and opt-out links to click through
+  seed <person>                        add a row for every known site
+  add <person> <site> [--category c]   add one row
+  update <person> <site> [--status s] [--url u] [--notes n]
+  recheck <person> <site> clean|relisted
+  list [person]
+  due                                  rows that need another look`;
+
+const vault = openVault();
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    category: { type: "string", default: "other" },
+    status: { type: "string" },
+    url: { type: "string" },
+    notes: { type: "string" },
+  },
+});
+
+try {
+  console.log(run(positionals));
+} catch (error) {
+  if (!(error instanceof InvalidChange || error instanceof NotFound)) throw error;
+  console.error(error.message);
+  process.exit(1);
+}
+
+function run([command, person = "", site = "", result]: string[]): string {
+  switch (command) {
+    case "links":
+      return links(person);
+    case "seed":
+      needPerson(person);
+      return `added ${seedRows(vault, person)} rows`;
+    case "add":
+      needPerson(person);
+      if (!site) throw new InvalidChange(USAGE);
+      return show([addRow(vault, person, site, values.category)]);
+    case "update": {
+      const status = STATUSES.find((known) => known === values.status);
+      if (values.status && !status) throw new InvalidChange(`use one of ${STATUSES.join(", ")}`);
+      const { url, notes } = values;
+      return show([updateRow(vault, person, site, { status, url, notes })]);
+    }
+    case "recheck":
+      if (result !== "clean" && result !== "relisted") throw new InvalidChange(USAGE);
+      return show([recheckRow(vault, person, site, result)]);
+    case "list":
+      return show(listRows(vault, person));
+    case "due":
+      return show(listRows(vault).filter((row) => isDue(row, localToday())));
+    default:
+      return USAGE;
+  }
+}
+
+function needPerson(id: string) {
+  const person = findPerson(vault, id);
+  if (!person) throw new NotFound(`there is no ${vault.people}/${id}.json`);
+  return person;
+}
+
+function links(id: string): string {
+  const person = needPerson(id);
+  return listBrokers()
+    .map((broker) => {
+      const search = searchUrl(broker, person) || "no search page";
+      return `${broker.name} (${broker.category})\n  search   ${search}\n  opt out  ${broker.optout_url}`;
+    })
+    .join("\n");
+}
+
+function show(rows: Row[]): string {
+  if (rows.length === 0) return "nothing to show";
+  return rows
+    .map((row) => [row.person_id, row.site, row.status, row.recheck_due || "-", row.url].join("  "))
+    .join("\n");
+}

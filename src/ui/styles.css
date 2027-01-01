@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+body { @apply bg-zinc-950 text-zinc-100 antialiased; }
+progress { @apply appearance-none overflow-hidden rounded-full bg-zinc-800; }
+progress::-webkit-progress-bar { @apply bg-zinc-800; }
+progress::-webkit-progress-value { @apply bg-emerald-500; }
+progress::-moz-progress-bar { @apply bg-emerald-500; }
+
+/* Rendered Markdown, which carries no class names of its own. */
+.md-body { @apply space-y-3 text-sm leading-relaxed text-zinc-300; }
+.md-body h1 { @apply text-lg font-semibold text-zinc-100; }
+.md-body h2 { @apply pt-2 text-base font-semibold text-zinc-100; }
+.md-body a { @apply text-sky-400 hover:underline; }
+.md-body ul { @apply list-disc space-y-1 pl-5; }
+.md-body ol { @apply list-decimal space-y-1 pl-5; }
+.md-body code { @apply rounded bg-zinc-800 px-1; }
