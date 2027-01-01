@@ -1,9 +1,9 @@
 // A small CSV reader and writer. Cells with a comma, a quote or a line break are quoted,
 // so a note or a link comes back exactly as it was typed. A quote anywhere else is an error,
 // because guessing what it meant would change the text.
-import { DamagedFile } from "./vault.ts";
+import { DamagedFile } from "./errors.ts";
 
-const STRAY_QUOTE = "tracker.csv has a quote in the middle of a cell, fix it by hand";
+const STRAY_QUOTE = "the file has a quote in the middle of a cell, fix it by hand";
 
 export function formatCsv(rows: readonly (readonly string[])[]): string {
   return rows.map((cells) => cells.map(quote).join(",") + "\n").join("");
@@ -38,7 +38,7 @@ export function parseCsv(text: string): string[][] {
       cell += char;
     }
   }
-  if (quoted) throw new DamagedFile("tracker.csv ends inside a quoted cell");
+  if (quoted) throw new DamagedFile("the file ends inside a quoted cell");
   if (cell !== "" || cells.length > 0) rows.push([...cells, cell]);
   return rows.filter((row) => row.length > 1 || row[0] !== "");
 }

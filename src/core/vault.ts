@@ -1,6 +1,7 @@
 // Where the personal files live. The whole folder is ignored by git.
-import { chmodSync, existsSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { DamagedFile } from "./errors.ts";
 
 const PROJECT = join(import.meta.dir, "..", "..");
 
@@ -20,12 +21,22 @@ export function openVault(root = process.env.FOOTPRINT_VAULT || join(PROJECT, "v
 }
 export type Vault = ReturnType<typeof openVault>;
 
-/** A file in the vault that we can't read safely. Someone has to look at it. */
-export class DamagedFile extends Error {}
-
 /** Let only this user open the vault, whatever the files inside it allow. */
 export function lockVault(vault: Vault): void {
   if (existsSync(vault.root)) chmodSync(vault.root, 0o700);
+}
+
+/**
+ * Read a file that will be written again. Excel can save in an older encoding, and reading
+ * that as UTF-8 would swap its accented letters for question marks.
+ */
+export function readText(path: string): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(path));
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new DamagedFile(`${basename(path)} is not UTF-8, save it again as "CSV UTF-8" or UTF-8 text`);
+  }
 }
 
 /** Write to a second file and swap it in, so a crash can't leave half a file behind. */

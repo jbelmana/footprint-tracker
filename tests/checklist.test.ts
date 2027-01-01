@@ -46,3 +46,17 @@ test("a box can be ticked in a file with Windows line endings", () => {
   const saved = readFileSync(vault.checklist, "utf8");
   expect(saved).toBe(windows.replace("[ ] Send one", "[x] Send one"));
 });
+
+test("text in an older encoding is refused and left alone", () => {
+  const bytes = Buffer.from(FILE.replace("Some words", "Caf\u00e9"), "latin1");
+  writeFileSync(vault.checklist, bytes);
+  expect(() => setChecked(vault, 2, "Send one", true)).toThrow("not UTF-8");
+  expect(readFileSync(vault.checklist).equals(bytes)).toBe(true);
+});
+
+test("a very long line is read quickly", () => {
+  writeFileSync(vault.checklist, `- [ ] a <!-- sites:${" ".repeat(50_000)}`);
+  const started = performance.now();
+  listItems(vault);
+  expect(performance.now() - started).toBeLessThan(1000);
+});

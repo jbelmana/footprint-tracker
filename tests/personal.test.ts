@@ -26,7 +26,16 @@ test("finds a detail of someone in the vault without repeating it", () => {
   expect(findPersonal("moved to 4 sample row", [person])).toEqual(["a detail of person-01"]);
 });
 
-test.each(["Ana María O'Example", "O'Example, Ana María", "Ana María Q. O'Example", "+1 614 555 0199"])(
+test.each([
+  "Ana María O'Example",
+  "O'Example, Ana María",
+  "Ana María Q. O'Example",
+  "name=Ana%20María%20O'Example",
+  "notes/ana_maría_o'example.md",
+  "4  Sample Row",
+  "+1 614 555 0199",
+  "+16145550199",
+])(
   "finds %s however it is written",
   (text) => {
     const known = { ...person, phones: ["(614) 555-0199"] };

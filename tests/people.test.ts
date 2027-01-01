@@ -16,3 +16,15 @@ test("a half-finished file still shows, and a broken one is named", () => {
   expect(people[1]?.addresses).toEqual([]);
   expect(unreadable).toEqual(["person-03.json", "person-04.json"]);
 });
+
+test.each([
+  ['"emails": "nell@example.com"'],
+  ['"phones": [6145550142]'],
+  ['"addresses": [{}]'],
+  ['"usernames": null'],
+])("a detail of the wrong kind is reported, not skipped: %s", (detail) => {
+  const vault = emptyVault();
+  const text = `{"id":"person-02","legal_name":{"first":"Nell","last":"Example"},${detail}}`;
+  writeFileSync(join(vault.people, "person-02.json"), text);
+  expect(readPeople(vault)).toEqual({ people: [], unreadable: ["person-02.json"] });
+});

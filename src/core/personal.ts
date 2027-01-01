@@ -33,11 +33,11 @@ export function findPersonal(text: string, people: readonly Person[]): string[] 
 /** Names either way round, and phone numbers however they are spaced. */
 function knownDetails({ legal_name, emails, phones, addresses, usernames }: Person): RegExp[] {
   const [first, last] = [exactly(legal_name.first), exactly(legal_name.last)];
-  const names = [`${first}\\W{1,3}(?:[\\w.]{1,30}\\W{1,3})?${last}`, `${last}\\W{1,3}${first}`];
+  const names = [`${first}${GAP}(?:[^\\W_]{1,30}${GAP})?${last}`, `${last}${GAP}${first}`];
   const numbers = phones
     .map((phone) => phone.replace(/\D/g, "").slice(-10))
     .filter((digits) => digits.length === 10)
-    .map((digits) => [...digits].join("\\D{0,2}"));
+    .map((digits) => `(?:1\\D{0,2})?${[...digits].join("\\D{0,2}")}`);
   const words = [...emails, ...addresses.map((address) => address.line), ...usernames]
     .filter((word) => word.trim().length >= SHORTEST)
     .map(exactly);
@@ -49,7 +49,14 @@ function knownDetails({ legal_name, emails, phones, addresses, usernames }: Pers
 /** Anything shorter, such as the username "al", would match ordinary text all day. */
 const SHORTEST = 4;
 
-const exactly = (text: string) => text.trim().replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+/** What can stand between two words, in a sentence, a file name or a link. */
+const GAP = "(?:%20|[\\W_]){1,3}";
+
+const exactly = (text: string) =>
+  text
+    .trim()
+    .replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")
+    .replace(/\s+/g, GAP);
 
 /** 555-01xx numbers are set aside for made-up examples. */
 function isFictional(match: string): boolean {

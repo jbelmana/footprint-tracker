@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { listBrokers } from "../src/core/brokers.ts";
 import { formatCsv, parseCsv } from "../src/core/csv.ts";
 import { addRow, listRows, seedRows, submitFound, updateRow } from "../src/core/tracker.ts";
+import { DamagedFile } from "../src/core/errors.ts";
 import type { Vault } from "../src/core/vault.ts";
 import { emptyVault } from "./helpers.ts";
 
@@ -15,7 +16,7 @@ const onDisk = () => readFileSync(vault.tracker, "utf8");
 
 test("notes and links come back exactly as typed", () => {
   const notes = 'said "no", then\nyes, twice';
-  const url = "https://example.com/?near=Miami,FL";
+  const url = "https://example.com/?near=Columbus,OH";
   updateRow(vault, "person-01", "spokeo", { notes, url });
   expect(listRows(vault)).toHaveLength(1);
   expect(listRows(vault)[0]).toMatchObject({ notes, url });
@@ -54,6 +55,9 @@ describe("a file we would lose something from", () => {
     ["a date in another form", ROW, ROW.replace(",,0,,", ",1/5/2027,0,,")],
     ["a day that doesn't exist", ROW, ROW.replace(",,0,,", ",2026-02-30,0,,")],
     ["a count that is too high", ROW, ROW.replace(",0,", ",5,")],
+    ["a count that would already be clear", ROW, ROW.replace("found,,,,0", "confirmed,,,,2")],
+    ["a link that would run code", ROW, ROW.replace(",,found", ",javascript:alert(1),found")],
+    ["two names in one cell", "person_id,site", '"person_id,site"'],
     ["no person", ROW, ROW.replace("person-01", "")],
     ["a renamed column", "notes", "Notes"],
     ["an extra column", "notes", "notes,colour"],
@@ -61,9 +65,21 @@ describe("a file we would lose something from", () => {
     const damaged = onDisk().replace(from, to);
     expect(damaged).not.toBe(onDisk());
     writeFileSync(vault.tracker, damaged);
-    expect(() => updateRow(vault, "person-01", "spokeo", { notes: "x" })).toThrow("tracker.csv");
+    expect(() => updateRow(vault, "person-01", "spokeo", { notes: "x" })).toThrow(DamagedFile);
     expect(onDisk()).toBe(damaged);
   });
+});
+
+test("text in an older encoding is refused and left alone", () => {
+  const bytes = Buffer.from(onDisk().replace(/,\n$/, ",caf\u00e9\n"), "latin1");
+  writeFileSync(vault.tracker, bytes);
+  expect(() => listRows(vault)).toThrow("not UTF-8");
+  expect(() => addRow(vault, "person-02", "spokeo", "x")).toThrow("not UTF-8");
+  expect(readFileSync(vault.tracker).equals(bytes)).toBe(true);
+});
+
+test("a row needs a site", () => {
+  expect(() => addRow(vault, "person-01", " ", "x")).toThrow("needs a site");
 });
 
 test("a file saved by Excel keeps every row", () => {

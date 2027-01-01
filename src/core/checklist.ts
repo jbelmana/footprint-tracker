@@ -3,14 +3,14 @@
 //
 // A line can name the sites it covers in a comment that Markdown doesn't show:
 //   - [ ] Send the PeopleConnect form <!-- sites: intelius,truthfinder -->
-import { existsSync, readFileSync } from "node:fs";
-import { NotFound, StaleRow } from "./tracker.ts";
-import { replaceFile, type Vault } from "./vault.ts";
+import { existsSync } from "node:fs";
+import { NotFound, Stale } from "./errors.ts";
+import { readText, replaceFile, type Vault } from "./vault.ts";
 
 const BOX = /^(\s*[-*]\s+)\[([ xX])\]\s+(.*)$/;
 const MARK = /^(\s*[-*]\s+\[)[ xX](\])/;
 const HEADING = /^#{1,6}\s+(.*)$/;
-const SITES = /\s*<!--\s*sites:\s*([^>]*?)\s*-->/;
+const SITES = /<!-- *sites:([^>]*)-->/;
 
 export interface ChecklistItem {
   line: number;
@@ -23,7 +23,7 @@ export interface ChecklistItem {
 export function listItems(vault: Vault): ChecklistItem[] {
   let section = "";
   return readLines(vault).flatMap((content, line) => {
-    section = content.trimEnd().match(HEADING)?.[1]?.trim() ?? section;
+    section = content.trim().match(HEADING)?.[1]?.trim() ?? section;
     const item = parseItem(content);
     return item ? [{ line, section, ...item }] : [];
   });
@@ -40,13 +40,13 @@ export function setChecked(vault: Vault, line: number, text: string, checked: bo
   const content = lines[line];
   const item = content === undefined ? undefined : parseItem(content);
   if (content === undefined || !item) throw new NotFound(`line ${line + 1} has no box`);
-  if (item.text !== text) throw new StaleRow("the checklist has changed");
+  if (item.text !== text) throw new Stale("the checklist has changed");
   lines[line] = content.replace(MARK, `$1${checked ? "x" : " "}$2`);
   replaceFile(vault.checklist, lines.join("\n"));
 }
 
 function readLines(vault: Vault): string[] {
-  return existsSync(vault.checklist) ? readFileSync(vault.checklist, "utf8").split("\n") : [];
+  return existsSync(vault.checklist) ? readText(vault.checklist).split("\n") : [];
 }
 
 function parseItem(content: string): Omit<ChecklistItem, "line" | "section"> | undefined {

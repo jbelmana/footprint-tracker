@@ -43,33 +43,37 @@ export function readPeople(vault: Vault): { people: Person[]; unreadable: string
 export function listPeople(vault: Vault): Person[] {
   const { people, unreadable } = readPeople(vault);
   for (const file of unreadable) {
-    console.error(`skipped ${file}. It needs valid JSON, a full legal_name and an id like its name`);
+    console.error(`skipped ${file}. Compare it with example/people/person-01.json`);
   }
   return people;
 }
 
-/** Fill in what was left out, so a half-finished file still shows. */
+/**
+ * Fill in what was left out, so a half-finished file still shows. Something of the wrong kind,
+ * such as one email without a list around it, makes the file unreadable. Skipping it quietly
+ * would mean the check before a commit never looks for it.
+ */
 function readPerson(text: string): Person | undefined {
-  let data: Partial<Person>;
+  let data: Partial<Person> | null;
   try {
     data = JSON.parse(text);
   } catch {
     return undefined;
   }
-  const name = data?.legal_name;
-  if (!data?.id || !name?.first || !name.last) return undefined;
-  return {
-    id: data.id,
-    role: data.role ?? "",
-    legal_name: name,
-    emails: data.emails ?? [],
-    phones: data.phones ?? [],
-    addresses: data.addresses ?? [],
-    usernames: data.usernames ?? [],
-    relatives: data.relatives ?? [],
-    notes: data.notes ?? "",
-  };
+  const { id, legal_name, role = "", notes = "" } = data ?? {};
+  const { emails = [], phones = [], addresses = [], usernames = [], relatives = [] } = data ?? {};
+  const lists = [emails, phones, usernames, relatives];
+  if (![id, legal_name?.first, legal_name?.last].every((value) => isText(value) && value)) {
+    return undefined;
+  }
+  if (!lists.every((list) => Array.isArray(list) && list.every(isText))) return undefined;
+  if (!Array.isArray(addresses) || !addresses.every((address) => isText(address?.line))) {
+    return undefined;
+  }
+  return { ...(data as Person), role, notes, emails, phones, addresses, usernames, relatives };
 }
+
+const isText = (value: unknown) => typeof value === "string";
 
 export function findPerson(vault: Vault, id: string): Person | undefined {
   return listPeople(vault).find((person) => person.id === id);

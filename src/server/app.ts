@@ -5,10 +5,11 @@ import { secureHeaders } from "hono/secure-headers";
 import { listBrokers, searchUrl } from "../core/brokers.ts";
 import { listItems, setChecked, tickedSites } from "../core/checklist.ts";
 import { listEvidence, listReports, readEvidence, readReport } from "../core/documents.ts";
-import { InvalidChange, type RecheckResult, STATUSES, type Status } from "../core/lifecycle.ts";
+import { DamagedFile, InvalidChange, NotFound, Stale } from "../core/errors.ts";
+import { type RecheckResult, STATUSES, type Status } from "../core/lifecycle.ts";
 import { findPerson, listPeople } from "../core/people.ts";
-import { listRows, NotFound, recheckRow, StaleRow, submitFound, updateRow } from "../core/tracker.ts";
-import { DamagedFile, PAGE_DIR, type Vault } from "../core/vault.ts";
+import { listRows, recheckRow, submitFound, updateRow } from "../core/tracker.ts";
+import { PAGE_DIR, type Vault } from "../core/vault.ts";
 import { onlyThisApp } from "./guard.ts";
 
 export function createApp(vault: Vault, port: number): Hono {
@@ -28,7 +29,7 @@ export function createApp(vault: Vault, port: number): Hono {
     }),
   );
   app.onError((error, context) => {
-    if (error instanceof StaleRow) return context.json({ error: error.message }, 409);
+    if (error instanceof Stale) return context.json({ error: error.message }, 409);
     if (error instanceof NotFound) return context.json({ error: error.message }, 404);
     if (error instanceof InvalidChange) return context.json({ error: error.message }, 400);
     if (error instanceof DamagedFile) return context.json({ error: error.message }, 500);

@@ -2,10 +2,11 @@
 import { parseArgs } from "node:util";
 import { listBrokers, searchUrl } from "./core/brokers.ts";
 import { localToday } from "./core/dates.ts";
-import { InvalidChange, isDue, type Row, STATUSES } from "./core/lifecycle.ts";
+import { DamagedFile, InvalidChange, NotFound } from "./core/errors.ts";
+import { isDue, type Row, STATUSES } from "./core/lifecycle.ts";
 import { findPerson } from "./core/people.ts";
-import { addRow, listRows, NotFound, recheckRow, seedRows, updateRow } from "./core/tracker.ts";
-import { DamagedFile, lockVault, openVault } from "./core/vault.ts";
+import { addRow, listRows, recheckRow, seedRows, updateRow } from "./core/tracker.ts";
+import { lockVault, openVault } from "./core/vault.ts";
 
 const USAGE = `bun run cli <command>
 

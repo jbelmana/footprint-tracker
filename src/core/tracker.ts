@@ -1,11 +1,12 @@
 // Reads and writes tracker.csv. The rules for what may change are in lifecycle.ts.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { listBrokers, recheckDays } from "./brokers.ts";
 import { formatCsv, parseCsv } from "./csv.ts";
 import { isDate, localToday } from "./dates.ts";
+import { DamagedFile, InvalidChange, NotFound, Stale } from "./errors.ts";
 import * as lifecycle from "./lifecycle.ts";
-import { CLEAN_RECHECKS_NEEDED, InvalidChange, type RecheckResult, type Row, STATUSES, type Status } from "./lifecycle.ts";
-import { DamagedFile, replaceFile, type Vault } from "./vault.ts";
+import { type RecheckResult, type Row, STATUSES, type Status } from "./lifecycle.ts";
+import { readText, replaceFile, type Vault } from "./vault.ts";
 
 const COLUMNS = [
   "person_id",
@@ -23,10 +24,6 @@ const COLUMNS = [
 
 const DATES = ["submitted_on", "confirmed_on", "recheck_due", "last_rechecked_on"] as const;
 
-export class NotFound extends Error {}
-/** Someone else changed the row after the caller last saw it. */
-export class StaleRow extends Error {}
-
 export interface Change {
   status?: Status;
   url?: string;
@@ -39,6 +36,7 @@ export function listRows(vault: Vault, personId?: string): Row[] {
 }
 
 export function addRow(vault: Vault, personId: string, site: string, category: string): Row {
+  if (!site.trim()) throw new InvalidChange("a row needs a site");
   const rows = readRows(vault);
   if (rows.some((row) => row.person_id === personId && row.site === site)) {
     throw new InvalidChange(`${personId} already has a row for ${site}`);
@@ -70,7 +68,7 @@ export function updateRow(
 ): Row {
   return changeRow(vault, personId, site, (row) => {
     if (seen !== undefined && seen !== row.status) {
-      throw new StaleRow(`${site} is now ${row.status}, you last saw ${seen}`);
+      throw new Stale(`${site} is now ${row.status}, you last saw ${seen}`);
     }
     const moved = change.status
       ? lifecycle.move(row, change.status, today, recheckDays(site))
@@ -94,7 +92,7 @@ export function recheckRow(
 ): Row {
   return changeRow(vault, personId, site, (row) => {
     if (seen !== undefined && seen !== row.clean_rechecks) {
-      throw new StaleRow(`${site} has ${row.clean_rechecks} clean rechecks, you last saw ${seen}`);
+      throw new Stale(`${site} has ${row.clean_rechecks} clean rechecks, you last saw ${seen}`);
     }
     return lifecycle.recheck(row, result, today, recheckDays(site));
   });
@@ -140,18 +138,18 @@ function changeRow(
 
 /**
  * Every write saves the whole file again, so anything we misread here would be lost. If one
- * cell is not what we would have written, stop and leave the file alone.
+ * cell can't be saved back as it is, stop and leave the file alone.
  */
 function readRows(vault: Vault): Row[] {
   if (!existsSync(vault.tracker)) return [];
-  const text = readFileSync(vault.tracker, "utf8").replace(/^\uFEFF/, ""); // Excel adds this mark
+  const text = readText(vault.tracker).replace(/^\uFEFF/, ""); // Excel adds this mark
   const [header = [], ...lines] = parseCsv(text);
-  if (header.join() !== COLUMNS.join()) {
+  if (header.length !== COLUMNS.length || COLUMNS.some((name, index) => name !== header[index])) {
     throw new DamagedFile(`the first line of tracker.csv should be ${COLUMNS.join()}`);
   }
   return lines.map((cells, index) => {
     const row = readRow(cells);
-    if (!row) throw new DamagedFile(`line ${index + 2} of tracker.csv can't be read, fix it by hand`);
+    if (!row) throw new DamagedFile(`row ${index + 2} of tracker.csv can't be read, fix it by hand`);
     return row;
   });
 }
@@ -160,11 +158,11 @@ function readRow(cells: string[]): Row | undefined {
   if (cells.length !== COLUMNS.length) return undefined;
   const text = Object.fromEntries(COLUMNS.map((column, index) => [column, cells[index] ?? ""]));
   const status = STATUSES.find((known) => known === text.status);
-  const counts = Array.from({ length: CLEAN_RECHECKS_NEEDED + 1 }, (_, count) => String(count));
   const datesAreFine = DATES.every((column) => text[column] === "" || isDate(text[column] ?? ""));
   if (!status || !text.person_id || !text.site || !datesAreFine) return undefined;
-  if (!counts.includes(text.clean_rechecks ?? "")) return undefined;
-  return { ...(text as unknown as Row), status, clean_rechecks: Number(text.clean_rechecks) };
+  const clean_rechecks = lifecycle.countsFor(status).find((n) => String(n) === text.clean_rechecks);
+  if (clean_rechecks === undefined || !isWebLink(text.url ?? "")) return undefined;
+  return { ...(text as unknown as Row), status, clean_rechecks };
 }
 
 function writeRows(vault: Vault, rows: readonly Row[]): void {
@@ -189,10 +187,14 @@ function newRow(person_id: string, site: string, category: string): Row {
   };
 }
 
-/** The page turns this into a link, so a "javascript:" address must never be stored. */
 function webLink(url: string): string {
-  if (url !== "" && !/^https?:\/\//i.test(url)) {
+  if (!isWebLink(url)) {
     throw new InvalidChange("a listing link has to start with http:// or https://");
   }
   return url;
+}
+
+/** The page turns this into a link, so a "javascript:" address must never get in. */
+function isWebLink(url: string): boolean {
+  return url === "" || /^https?:\/\//i.test(url);
 }

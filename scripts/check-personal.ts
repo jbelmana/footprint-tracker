@@ -8,6 +8,7 @@ import { findPersonal } from "../src/core/personal.ts";
 import { openVault } from "../src/core/vault.ts";
 
 const LOOKED_AT = "hooks/looked-at.txt";
+const PICTURE = /\.(avif|bmp|gif|heic|ico|jpe?g|p[bgnp]m|pdf|png|svg|tiff?|webp)$/i;
 const STAGED = ["diff", "--cached", "--name-only", "-z", "--diff-filter=d"];
 
 const { people, unreadable } = readPeople(openVault());
@@ -17,7 +18,7 @@ if (unreadable.length > 0) {
   process.exit(1);
 }
 
-const lookedAt = existsSync(LOOKED_AT) ? readFileSync(LOOKED_AT, "utf8").split("\n") : [];
+const lookedAt = existsSync(LOOKED_AT) ? readFileSync(LOOKED_AT, "utf8").split(/\r?\n/) : [];
 const list = git(...(process.argv.includes("--all") ? ["ls-files", "-z"] : STAGED));
 const files = list.toString().split("\0").filter(Boolean);
 const findings = files.flatMap((file) => {
@@ -25,9 +26,10 @@ const findings = files.flatMap((file) => {
   const content = git("show", `:${file}`);
   const entry = `${new Bun.CryptoHasher("sha256").update(content).digest("hex")}  ${file}`;
   if (lookedAt.includes(entry)) return [];
-  const problems = content.includes(0)
-    ? ["something only a person can check"]
-    : findPersonal(content.toString(), people);
+  const problems =
+    content.includes(0) || PICTURE.test(file)
+      ? ["something only a person can check"]
+      : findPersonal(`${file}\n${content}`, people);
   return problems.map((problem) => `${file} has ${problem}\n    ${entry}`);
 });
 

@@ -2,6 +2,7 @@
 // browser, the server and the command line all use this same copy.
 
 import { addDays } from "./dates.ts";
+import { InvalidChange } from "./errors.ts";
 
 export const STATUSES = ["found", "submitted", "confirmed", "relisted", "clear"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -22,6 +23,12 @@ export const NEXT: Record<Status, readonly Status[]> = {
   clear: ["relisted"],
 };
 
+/** The number of clean rechecks a row can have. The last one turns "confirmed" into "clear". */
+export function countsFor(status: Status): number[] {
+  const most = status === "clear" ? CLEAN_RECHECKS_NEEDED : CLEAN_RECHECKS_NEEDED - 1;
+  return Array.from({ length: most + 1 }, (_, count) => count);
+}
+
 export interface Row {
   person_id: string;
   site: string;
@@ -35,8 +42,6 @@ export interface Row {
   last_rechecked_on: string;
   notes: string;
 }
-
-export class InvalidChange extends Error {}
 
 export function move(row: Row, to: Status, today: string, recheckDays: number): Row {
   if (!NEXT[row.status].includes(to)) {
