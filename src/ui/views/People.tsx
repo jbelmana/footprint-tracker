@@ -4,7 +4,12 @@ import type { Person } from "../lib/api.ts";
 
 export function People({ people }: { people: Person[] }) {
   if (people.length === 0) {
-    return <Muted>Nobody here yet. Copy example/people/person-01.json into vault/people.</Muted>;
+    return (
+      <Muted>
+        Nobody to show. Copy example/people/person-01.json into vault/people. If a file is already
+        there, the terminal says which one can't be read.
+      </Muted>
+    );
   }
   return (
     <div className="space-y-8">

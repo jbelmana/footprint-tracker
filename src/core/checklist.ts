@@ -10,7 +10,7 @@ import { readText, replaceFile, type Vault } from "./vault.ts";
 const BOX = /^(\s*[-*]\s+)\[([ xX])\]\s+(.*)$/;
 const MARK = /^(\s*[-*]\s+\[)[ xX](\])/;
 const HEADING = /^#{1,6}\s+(.*)$/;
-const SITES = /<!-- *sites:([^>]*)-->/;
+const SITES = /<!-- *sites:([^<>]*)-->/;
 
 export interface ChecklistItem {
   line: number;

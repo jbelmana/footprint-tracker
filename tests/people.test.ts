@@ -22,9 +22,19 @@ test.each([
   ['"phones": [6145550142]'],
   ['"addresses": [{}]'],
   ['"usernames": null'],
+  ['"role": {}'],
+  ['"notes": []'],
+  ['"addresses": [{ "line": "4 Sample Row", "city": {} }]'],
 ])("a detail of the wrong kind is reported, not skipped: %s", (detail) => {
   const vault = emptyVault();
   const text = `{"id":"person-02","legal_name":{"first":"Nell","last":"Example"},${detail}}`;
   writeFileSync(join(vault.people, "person-02.json"), text);
   expect(readPeople(vault)).toEqual({ people: [], unreadable: ["person-02.json"] });
+});
+
+test("a file in an older encoding is reported, because its names would be misread", () => {
+  const vault = emptyVault();
+  const text = '{"id":"person-02","legal_name":{"first":"Ren\u00e9e","last":"Example"}}';
+  writeFileSync(join(vault.people, "person-02.json"), Buffer.from(text, "latin1"));
+  expect(readPeople(vault).unreadable).toEqual(["person-02.json"]);
 });

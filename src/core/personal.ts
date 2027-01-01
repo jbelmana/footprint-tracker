@@ -33,11 +33,11 @@ export function findPersonal(text: string, people: readonly Person[]): string[] 
 /** Names either way round, and phone numbers however they are spaced. */
 function knownDetails({ legal_name, emails, phones, addresses, usernames }: Person): RegExp[] {
   const [first, last] = [exactly(legal_name.first), exactly(legal_name.last)];
-  const names = [`${first}${GAP}(?:[^\\W_]{1,30}${GAP})?${last}`, `${last}${GAP}${first}`];
+  const names = [`${first}${GAP}(?:[\\p{L}\\d]{1,30}${GAP})?${last}`, `${last}${GAP}${first}`];
   const numbers = phones
     .map((phone) => phone.replace(/\D/g, "").slice(-10))
     .filter((digits) => digits.length === 10)
-    .map((digits) => `(?:1\\D{0,2})?${[...digits].join("\\D{0,2}")}`);
+    .map((digits) => `(?:1(?:%20|\\D{0,2}))?${[...digits].join("(?:%20|\\D{0,2})")}`);
   const words = [...emails, ...addresses.map((address) => address.line), ...usernames]
     .filter((word) => word.trim().length >= SHORTEST)
     .map(exactly);
@@ -56,6 +56,7 @@ const exactly = (text: string) =>
   text
     .trim()
     .replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&")
+    .replace("@", "(?:@|%40)")
     .replace(/\s+/g, GAP);
 
 /** 555-01xx numbers are set aside for made-up examples. */

@@ -35,6 +35,9 @@ test.each([
   "4  Sample Row",
   "+1 614 555 0199",
   "+16145550199",
+  "tel:+1%20614%20555%200199",
+  "Ana María Inés O'Example",
+  "mailto:ana%40example.com",
 ])(
   "finds %s however it is written",
   (text) => {

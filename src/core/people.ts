@@ -1,7 +1,7 @@
 // The people being looked after, one JSON file each.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Vault } from "./vault.ts";
+import { readText, type Vault } from "./vault.ts";
 
 export interface Address {
   line: string;
@@ -32,7 +32,7 @@ export function readPeople(vault: Vault): { people: Person[]; unreadable: string
   if (!existsSync(vault.people)) return { people, unreadable };
   for (const file of readdirSync(vault.people).sort()) {
     if (!file.endsWith(".json")) continue;
-    const person = readPerson(readFileSync(join(vault.people, file), "utf8"));
+    const person = readPerson(join(vault.people, file));
     if (person && file === `${person.id}.json`) people.push(person);
     else unreadable.push(file);
   }
@@ -53,27 +53,29 @@ export function listPeople(vault: Vault): Person[] {
  * such as one email without a list around it, makes the file unreadable. Skipping it quietly
  * would mean the check before a commit never looks for it.
  */
-function readPerson(text: string): Person | undefined {
+function readPerson(path: string): Person | undefined {
   let data: Partial<Person> | null;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(readText(path));
   } catch {
     return undefined;
   }
   const { id, legal_name, role = "", notes = "" } = data ?? {};
   const { emails = [], phones = [], addresses = [], usernames = [], relatives = [] } = data ?? {};
-  const lists = [emails, phones, usernames, relatives];
-  if (![id, legal_name?.first, legal_name?.last].every((value) => isText(value) && value)) {
-    return undefined;
-  }
-  if (!lists.every((list) => Array.isArray(list) && list.every(isText))) return undefined;
-  if (!Array.isArray(addresses) || !addresses.every((address) => isText(address?.line))) {
-    return undefined;
-  }
-  return { ...(data as Person), role, notes, emails, phones, addresses, usernames, relatives };
-}
+  if (!id || !legal_name?.first || !legal_name.last || !Array.isArray(addresses)) return undefined;
 
-const isText = (value: unknown) => typeof value === "string";
+  const texts = [id, role, notes, legal_name.first, legal_name.middle ?? "", legal_name.last];
+  for (const address of addresses) {
+    texts.push(address?.line, address?.city ?? "", address?.state ?? "", address?.zip ?? "");
+    texts.push(address?.from ?? "", address?.to ?? "");
+  }
+  for (const list of [emails, phones, usernames, relatives]) {
+    if (!Array.isArray(list)) return undefined;
+    texts.push(...list);
+  }
+  if (!texts.every((text) => typeof text === "string")) return undefined;
+  return { id, legal_name, role, notes, emails, phones, addresses, usernames, relatives };
+}
 
 export function findPerson(vault: Vault, id: string): Person | undefined {
   return listPeople(vault).find((person) => person.id === id);

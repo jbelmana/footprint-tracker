@@ -55,7 +55,8 @@ test("text in an older encoding is refused and left alone", () => {
 });
 
 test("a very long line is read quickly", () => {
-  writeFileSync(vault.checklist, `- [ ] a <!-- sites:${" ".repeat(50_000)}`);
+  const lines = [`<!-- sites:${" ".repeat(50_000)}`, "<!-- sites:".repeat(20_000)];
+  writeFileSync(vault.checklist, lines.map((line) => `- [ ] a ${line}`).join("\n"));
   const started = performance.now();
   listItems(vault);
   expect(performance.now() - started).toBeLessThan(1000);
