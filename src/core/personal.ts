@@ -1,13 +1,18 @@
 // Finds personal details in text that is about to go into git.
 import type { Person } from "./people.ts";
 
+const MAILBOXES = "gmail|hotmail|yahoo|outlook|icloud|aol|live|msn|me|proton|protonmail|comcast|att";
+const STREETS =
+  "St|Street|Ave|Avenue|Ct|Court|Dr|Drive|Rd|Road|Ln|Lane|Blvd|Boulevard|Ter|Terrace|Way|Trail|Pl|Place|Cir|Circle";
+
+// Every repeat has an upper limit, so one very long line can't make these slow.
 const PATTERNS: readonly [name: string, pattern: RegExp][] = [
-  ["a phone number", /(?<!\d)\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)/g],
+  ["a phone number", /(?<!\d)(?:\(\d{3}\) ?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\d)/g],
   ["a Social Security number", /(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)/g],
-  ["a personal email", /[\w.+-]+@(?:gmail|hotmail|yahoo|outlook|icloud|aol|live|msn|me|proton)\.\w+/gi],
+  ["a personal email", new RegExp(`(?<![\\w.+-])[\\w.+-]{1,64}@(?:${MAILBOXES})\\.\\w{2,10}`, "gi")],
   [
     "a street address",
-    /(?<!\d)\d{2,5} (?:[NSEW]{1,2} )?\w+ (?:St|Street|Ave|Avenue|Ct|Court|Dr|Drive|Rd|Road|Ln|Lane|Blvd|Ter|Terrace)\b/g,
+    new RegExp(`(?<!\\d)\\d{2,5} (?:[\\w.]{1,30} ){1,4}(?:${STREETS})\\b`, "g"),
   ],
 ];
 
@@ -17,20 +22,34 @@ export function findPersonal(text: string, people: readonly Person[]): string[] 
     (text.match(pattern) ?? []).some((match) => !isFictional(match)),
   ).map(([name]) => name);
 
-  const lowered = text.toLowerCase();
   for (const person of people) {
-    if (knownDetails(person).some((detail) => lowered.includes(detail.toLowerCase()))) {
+    if (knownDetails(person).some((detail) => detail.test(text))) {
       findings.push(`a detail of ${person.id}`);
     }
   }
   return findings;
 }
 
-function knownDetails({ legal_name, emails, phones, addresses, usernames }: Person): string[] {
-  const name = `${legal_name.first} ${legal_name.last}`;
-  const streets = addresses.map((address) => address.line);
-  return [name, ...emails, ...phones, ...streets, ...usernames].filter((detail) => detail !== "");
+/** Names either way round, and phone numbers however they are spaced. */
+function knownDetails({ legal_name, emails, phones, addresses, usernames }: Person): RegExp[] {
+  const [first, last] = [exactly(legal_name.first), exactly(legal_name.last)];
+  const names = [`${first}\\W{1,3}(?:[\\w.]{1,30}\\W{1,3})?${last}`, `${last}\\W{1,3}${first}`];
+  const numbers = phones
+    .map((phone) => phone.replace(/\D/g, "").slice(-10))
+    .filter((digits) => digits.length === 10)
+    .map((digits) => [...digits].join("\\D{0,2}"));
+  const words = [...emails, ...addresses.map((address) => address.line), ...usernames]
+    .filter((word) => word.trim().length >= SHORTEST)
+    .map(exactly);
+  return [...names, ...numbers, ...words].map(
+    (pattern) => new RegExp(`(?<![\\p{L}\\d])(?:${pattern})(?![\\p{L}\\d])`, "iu"),
+  );
 }
+
+/** Anything shorter, such as the username "al", would match ordinary text all day. */
+const SHORTEST = 4;
+
+const exactly = (text: string) => text.trim().replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
 
 /** 555-01xx numbers are set aside for made-up examples. */
 function isFictional(match: string): boolean {

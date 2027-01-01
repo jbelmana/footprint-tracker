@@ -85,5 +85,5 @@ test("search links carry the person's details, encoded", async () => {
     search_url: string;
   }[];
   const link = links.find(({ id }) => id === "truepeoplesearch");
-  expect(link?.search_url).toContain("name=Ana%20Mar%C3%ADa%20O'Example&citystatezip=St.%20Pete");
+  expect(link?.search_url).toContain("name=Ana%20Mar%C3%ADa%20O'Example&citystatezip=St.%20Paul");
 });

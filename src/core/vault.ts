@@ -1,5 +1,5 @@
 // Where the personal files live. The whole folder is ignored by git.
-import { renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PROJECT = join(import.meta.dir, "..", "..");
@@ -20,9 +20,17 @@ export function openVault(root = process.env.FOOTPRINT_VAULT || join(PROJECT, "v
 }
 export type Vault = ReturnType<typeof openVault>;
 
+/** A file in the vault that we can't read safely. Someone has to look at it. */
+export class DamagedFile extends Error {}
+
+/** Let only this user open the vault, whatever the files inside it allow. */
+export function lockVault(vault: Vault): void {
+  if (existsSync(vault.root)) chmodSync(vault.root, 0o700);
+}
+
 /** Write to a second file and swap it in, so a crash can't leave half a file behind. */
 export function replaceFile(path: string, text: string): void {
-  const temporary = `${path}.tmp`;
+  const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, text, { mode: 0o600 });
   renameSync(temporary, path);
 }

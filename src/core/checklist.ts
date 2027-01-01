@@ -8,6 +8,7 @@ import { NotFound, StaleRow } from "./tracker.ts";
 import { replaceFile, type Vault } from "./vault.ts";
 
 const BOX = /^(\s*[-*]\s+)\[([ xX])\]\s+(.*)$/;
+const MARK = /^(\s*[-*]\s+\[)[ xX](\])/;
 const HEADING = /^#{1,6}\s+(.*)$/;
 const SITES = /\s*<!--\s*sites:\s*([^>]*?)\s*-->/;
 
@@ -22,7 +23,7 @@ export interface ChecklistItem {
 export function listItems(vault: Vault): ChecklistItem[] {
   let section = "";
   return readLines(vault).flatMap((content, line) => {
-    section = content.match(HEADING)?.[1]?.trim() ?? section;
+    section = content.trimEnd().match(HEADING)?.[1]?.trim() ?? section;
     const item = parseItem(content);
     return item ? [{ line, section, ...item }] : [];
   });
@@ -40,7 +41,7 @@ export function setChecked(vault: Vault, line: number, text: string, checked: bo
   const item = content === undefined ? undefined : parseItem(content);
   if (content === undefined || !item) throw new NotFound(`line ${line + 1} has no box`);
   if (item.text !== text) throw new StaleRow("the checklist has changed");
-  lines[line] = content.replace(BOX, `$1[${checked ? "x" : " "}] $3`);
+  lines[line] = content.replace(MARK, `$1${checked ? "x" : " "}$2`);
   replaceFile(vault.checklist, lines.join("\n"));
 }
 

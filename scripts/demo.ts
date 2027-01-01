@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
-import { addDays, localToday } from "../src/core/lifecycle.ts";
+import { addDays, localToday } from "../src/core/dates.ts";
 import { recheckRow, seedRows, updateRow } from "../src/core/tracker.ts";
 import { openVault } from "../src/core/vault.ts";
 import { createApp } from "../src/server/app.ts";

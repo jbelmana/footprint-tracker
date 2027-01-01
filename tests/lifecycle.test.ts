@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { addDays, isDue, localToday, move, NEXT, recheck, STATUSES } from "../src/core/lifecycle.ts";
+import { addDays, isDate, localToday } from "../src/core/dates.ts";
+import { isDue, move, NEXT, recheck, STATUSES } from "../src/core/lifecycle.ts";
 import { row, TODAY } from "./helpers.ts";
 
 const DUE = row({ status: "confirmed", recheck_due: TODAY });
@@ -63,4 +64,9 @@ test("a row is due on its date, and never once it is clear", () => {
 
 test("today is the local date, late in the evening too", () => {
   expect(localToday(new Date(2026, 0, 5, 23, 30))).toBe("2026-01-05");
+});
+
+test("only real dates in our own form count as dates", () => {
+  expect(isDate("2026-02-28")).toBe(true);
+  for (const text of ["2026-02-30", "1/5/2027", "2026-6-1", ""]) expect(isDate(text)).toBe(false);
 });

@@ -36,7 +36,7 @@ export const person = {
   emails: ["ana@example.com"],
   phones: [],
   addresses: [
-    { line: "4 Sample Row", city: "St. Pete", state: "FL", zip: "0", from: "2020", to: null, current: true },
+    { line: "4 Sample Row", city: "St. Paul", state: "MN", zip: "0", from: "2020", to: null, current: true },
   ],
   usernames: [],
   relatives: [],

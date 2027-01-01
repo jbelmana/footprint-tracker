@@ -8,7 +8,7 @@ import { listEvidence, listReports, readEvidence, readReport } from "../core/doc
 import { InvalidChange, type RecheckResult, STATUSES, type Status } from "../core/lifecycle.ts";
 import { findPerson, listPeople } from "../core/people.ts";
 import { listRows, NotFound, recheckRow, StaleRow, submitFound, updateRow } from "../core/tracker.ts";
-import { PAGE_DIR, type Vault } from "../core/vault.ts";
+import { DamagedFile, PAGE_DIR, type Vault } from "../core/vault.ts";
 import { onlyThisApp } from "./guard.ts";
 
 export function createApp(vault: Vault, port: number): Hono {
@@ -21,13 +21,17 @@ export function createApp(vault: Vault, port: number): Hono {
         imgSrc: ["'self'", "data:"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         frameAncestors: ["'none'"],
+        formAction: ["'none'"],
+        baseUri: ["'none'"],
       },
+      strictTransportSecurity: false, // this is plain http on purpose
     }),
   );
   app.onError((error, context) => {
     if (error instanceof StaleRow) return context.json({ error: error.message }, 409);
     if (error instanceof NotFound) return context.json({ error: error.message }, 404);
     if (error instanceof InvalidChange) return context.json({ error: error.message }, 400);
+    if (error instanceof DamagedFile) return context.json({ error: error.message }, 500);
     console.error(error);
     return context.json({ error: "something broke, see the terminal" }, 500);
   });

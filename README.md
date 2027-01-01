@@ -49,18 +49,18 @@ found → submitted → confirmed → clear
 
 A removal only counts once you have looked again twice, each time on or after the date it was due, and the listing was still gone. Looking early is saved but doesn't count. If the listing comes back, the count starts again.
 
-These rules are in [lifecycle.ts](src/core/lifecycle.ts). It reads no files and no clock. The page, the server and the command line all import it, so a rule can't be different in one of them.
+These rules are in [lifecycle.ts](src/core/lifecycle.ts). It reads no files and is always told what day it is. The page, the server and the command line all import it, so a rule can't be different in one of them.
 
 ## Keeping the data private
 
 The `vault` folder holds names, addresses and phone numbers, so most of the care went here.
 
 - **Other websites.** Any site you visit can send requests to `127.0.0.1`. The private version checked only the `Host` header. While preparing this one I sent it a post with another site's `Origin`, and it changed the tracker. [guard.ts](src/server/guard.ts) now checks the host, the origin and the content type, and [server.test.ts](tests/server.test.ts) repeats that attack.
-- **Git.** The vault is ignored. A [pre-commit check](scripts/check-personal.ts) also looks for phone numbers, street addresses, personal emails and any detail of the people in your vault. It catches the common shapes and will miss unusual ones.
+- **Git.** The vault is ignored. A [pre-commit check](scripts/check-personal.ts) looks for phone numbers, street addresses and personal emails, and for the names, phones, emails, addresses and usernames of the people in your vault. It catches the common shapes and will miss unusual ones. It can't read pictures, so it stops on each one until you have looked at it and listed it in `hooks/looked-at.txt`. It only runs after the `core.hooksPath` line above.
 - **Two writers.** The page and the command line can be open together. Each click on the page sends the status it was showing, and the server refuses if the row has changed since. Two writes in the same few milliseconds could still lose one, because there is no file lock.
-- **Damaged files.** Files are written to one side and swapped in. If `tracker.csv` has a row the program can't read, it stops and leaves the file alone.
+- **Damaged files.** Files are written to one side and swapped in. If anything in `tracker.csv` isn't what the program would have written, such as a renamed column or a date in another form, it stops and leaves the file alone.
 
-The files are not encrypted. Anyone who can use your computer account can read them.
+The files are not encrypted. Starting the program closes the `vault` folder to other accounts on the computer, but anything running as you can read it.
 
 ## Layout
 

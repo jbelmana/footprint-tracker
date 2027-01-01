@@ -1,10 +1,11 @@
 // The same tracker from a terminal.
 import { parseArgs } from "node:util";
 import { listBrokers, searchUrl } from "./core/brokers.ts";
-import { InvalidChange, isDue, localToday, type Row, STATUSES } from "./core/lifecycle.ts";
+import { localToday } from "./core/dates.ts";
+import { InvalidChange, isDue, type Row, STATUSES } from "./core/lifecycle.ts";
 import { findPerson } from "./core/people.ts";
 import { addRow, listRows, NotFound, recheckRow, seedRows, updateRow } from "./core/tracker.ts";
-import { openVault } from "./core/vault.ts";
+import { DamagedFile, lockVault, openVault } from "./core/vault.ts";
 
 const USAGE = `bun run cli <command>
 
@@ -17,25 +18,27 @@ const USAGE = `bun run cli <command>
   due                                  rows that need another look`;
 
 const vault = openVault();
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  options: {
-    category: { type: "string", default: "other" },
-    status: { type: "string" },
-    url: { type: "string" },
-    notes: { type: "string" },
-  },
-});
+const OPTIONS = {
+  category: { type: "string", default: "other" },
+  status: { type: "string" },
+  url: { type: "string" },
+  notes: { type: "string" },
+} as const;
 
 try {
-  console.log(run(positionals));
+  lockVault(vault);
+  console.log(run());
 } catch (error) {
-  if (!(error instanceof InvalidChange || error instanceof NotFound)) throw error;
-  console.error(error.message);
+  const expected = [InvalidChange, NotFound, DamagedFile].some((kind) => error instanceof kind);
+  const badOption = (error as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");
+  if (!expected && !badOption) throw error;
+  console.error((error as Error).message);
   process.exit(1);
 }
 
-function run([command, person = "", site = "", result]: string[]): string {
+function run(): string {
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: OPTIONS });
+  const [command, person = "", site = "", result] = positionals;
   switch (command) {
     case "links":
       return links(person);
@@ -59,8 +62,10 @@ function run([command, person = "", site = "", result]: string[]): string {
       return show(listRows(vault, person));
     case "due":
       return show(listRows(vault).filter((row) => isDue(row, localToday())));
-    default:
+    case undefined:
       return USAGE;
+    default:
+      throw new InvalidChange(USAGE);
   }
 }
 

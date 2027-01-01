@@ -5,7 +5,7 @@
   "emails": ["otis@example.com"],
   "phones": [],
   "addresses": [
-    { "line": "2 Sample Row", "city": "Tampa", "state": "FL", "zip": "00000", "from": "1998", "to": null, "current": true }
+    { "line": "2 Sample Row", "city": "Dayton", "state": "OH", "zip": "00000", "from": "1998", "to": null, "current": true }
   ],
   "usernames": [],
   "relatives": ["person-01"],

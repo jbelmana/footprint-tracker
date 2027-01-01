@@ -35,3 +35,14 @@ test("a line that changed since the page loaded is left alone", () => {
   expect(() => setChecked(vault, 1, "Some words.", true)).toThrow("line 2 has no box");
   expect(readFileSync(vault.checklist, "utf8")).toBe(FILE);
 });
+
+test("a box can be ticked in a file with Windows line endings", () => {
+  const windows = FILE.replaceAll("\n", "\r\n");
+  const expected = listItems(vault);
+  writeFileSync(vault.checklist, windows);
+  expect(listItems(vault)).toEqual(expected);
+  const item = expected.find(({ text }) => text === "Send one");
+  setChecked(vault, item?.line ?? -1, "Send one", true);
+  const saved = readFileSync(vault.checklist, "utf8");
+  expect(saved).toBe(windows.replace("[ ] Send one", "[x] Send one"));
+});

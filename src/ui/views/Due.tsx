@@ -1,4 +1,5 @@
-import { isDue, localToday } from "../../core/lifecycle.ts";
+import { localToday } from "../../core/dates.ts";
+import { isDue } from "../../core/lifecycle.ts";
 import { Muted, Site, Title } from "../components/Small.tsx";
 import { StatusBadge } from "../components/StatusBadge.tsx";
 import type { Row } from "../lib/api.ts";

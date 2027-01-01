@@ -1,6 +1,8 @@
 // The rules for one listing on one site. Nothing here reads a file or a clock, so the
 // browser, the server and the command line all use this same copy.
 
+import { addDays } from "./dates.ts";
+
 export const STATUSES = ["found", "submitted", "confirmed", "relisted", "clear"] as const;
 export type Status = (typeof STATUSES)[number];
 export type RecheckResult = "clean" | "relisted";
@@ -82,16 +84,4 @@ export function recheck(
 
 export function isDue(row: Row, today: string): boolean {
   return row.status !== "clear" && row.recheck_due !== "" && row.recheck_due <= today;
-}
-
-/** Today's date where the user is. toISOString would give tomorrow's on a US evening. */
-export function localToday(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-export function addDays(date: string, days: number): string {
-  const moved = new Date(`${date}T00:00:00Z`);
-  moved.setUTCDate(moved.getUTCDate() + days);
-  return moved.toISOString().slice(0, 10);
 }

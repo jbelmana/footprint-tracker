@@ -1,4 +1,5 @@
-import { STATUSES, type Status, isDue, localToday } from "../../core/lifecycle.ts";
+import { localToday } from "../../core/dates.ts";
+import { STATUSES, type Status, isDue } from "../../core/lifecycle.ts";
 import { Muted } from "../components/Small.tsx";
 import type { Row } from "../lib/api.ts";
 

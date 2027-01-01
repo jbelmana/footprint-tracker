@@ -43,11 +43,38 @@ test("a link that would run code is refused", () => {
   expect(bad).toThrow("http:// or https://");
 });
 
-test("a file that can't be understood is never overwritten", () => {
-  const damaged = onDisk().replace("found", "fuond");
-  writeFileSync(vault.tracker, damaged);
-  expect(() => updateRow(vault, "person-01", "spokeo", { notes: "x" })).toThrow("row 1");
-  expect(onDisk()).toBe(damaged);
+describe("a file we would lose something from", () => {
+  const ROW = "person-01,spokeo,people-search,,found,,,,0,,";
+  test.each([
+    ["an unknown status", ROW, ROW.replace("found", "fuond")],
+    ["a comma added to a note without quotes", ROW, `${ROW}one, two`],
+    ["a quote inside a note", ROW, `${ROW}said "no"`],
+    ["text after a quoted note", ROW, `${ROW}"no" twice`],
+    ["a quote that never closes", ROW, `${ROW}"no`],
+    ["a date in another form", ROW, ROW.replace(",,0,,", ",1/5/2027,0,,")],
+    ["a day that doesn't exist", ROW, ROW.replace(",,0,,", ",2026-02-30,0,,")],
+    ["a count that is too high", ROW, ROW.replace(",0,", ",5,")],
+    ["no person", ROW, ROW.replace("person-01", "")],
+    ["a renamed column", "notes", "Notes"],
+    ["an extra column", "notes", "notes,colour"],
+  ])("is refused and left alone: %s", (_, from, to) => {
+    const damaged = onDisk().replace(from, to);
+    expect(damaged).not.toBe(onDisk());
+    writeFileSync(vault.tracker, damaged);
+    expect(() => updateRow(vault, "person-01", "spokeo", { notes: "x" })).toThrow("tracker.csv");
+    expect(onDisk()).toBe(damaged);
+  });
+});
+
+test("a file saved by Excel keeps every row", () => {
+  addRow(vault, "person-02", "radaris", "people-search");
+  const before = listRows(vault);
+  for (const ending of ["\r\n", "\r"]) {
+    writeFileSync(vault.tracker, `\uFEFF${onDisk().replaceAll("\n", ending)}`);
+    expect(listRows(vault)).toEqual(before);
+    updateRow(vault, "person-01", "spokeo", { notes: "" });
+    expect(listRows(vault)).toEqual(before);
+  }
 });
 
 test("seeding adds the missing sites once", () => {

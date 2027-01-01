@@ -2,9 +2,10 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { listBrokers, recheckDays } from "./brokers.ts";
 import { formatCsv, parseCsv } from "./csv.ts";
+import { isDate, localToday } from "./dates.ts";
 import * as lifecycle from "./lifecycle.ts";
-import { InvalidChange, type RecheckResult, type Row, STATUSES, type Status } from "./lifecycle.ts";
-import { replaceFile, type Vault } from "./vault.ts";
+import { CLEAN_RECHECKS_NEEDED, InvalidChange, type RecheckResult, type Row, STATUSES, type Status } from "./lifecycle.ts";
+import { DamagedFile, replaceFile, type Vault } from "./vault.ts";
 
 const COLUMNS = [
   "person_id",
@@ -19,6 +20,8 @@ const COLUMNS = [
   "last_rechecked_on",
   "notes",
 ] as const satisfies readonly (keyof Row)[];
+
+const DATES = ["submitted_on", "confirmed_on", "recheck_due", "last_rechecked_on"] as const;
 
 export class NotFound extends Error {}
 /** Someone else changed the row after the caller last saw it. */
@@ -63,7 +66,7 @@ export function updateRow(
   site: string,
   change: Change,
   seen?: Status,
-  today = lifecycle.localToday(),
+  today = localToday(),
 ): Row {
   return changeRow(vault, personId, site, (row) => {
     if (seen !== undefined && seen !== row.status) {
@@ -87,7 +90,7 @@ export function recheckRow(
   site: string,
   result: RecheckResult,
   seen?: number,
-  today = lifecycle.localToday(),
+  today = localToday(),
 ): Row {
   return changeRow(vault, personId, site, (row) => {
     if (seen !== undefined && seen !== row.clean_rechecks) {
@@ -102,7 +105,7 @@ export function submitFound(
   vault: Vault,
   personId: string,
   sites: readonly string[],
-  today = lifecycle.localToday(),
+  today = localToday(),
 ): { submitted: string[]; missing: string[] } {
   const rows = readRows(vault);
   const mine = new Map(rows.filter((row) => row.person_id === personId).map((r) => [r.site, r]));
@@ -135,20 +138,33 @@ function changeRow(
   return changed;
 }
 
+/**
+ * Every write saves the whole file again, so anything we misread here would be lost. If one
+ * cell is not what we would have written, stop and leave the file alone.
+ */
 function readRows(vault: Vault): Row[] {
   if (!existsSync(vault.tracker)) return [];
-  const [header = [], ...lines] = parseCsv(readFileSync(vault.tracker, "utf8"));
+  const text = readFileSync(vault.tracker, "utf8").replace(/^\uFEFF/, ""); // Excel adds this mark
+  const [header = [], ...lines] = parseCsv(text);
+  if (header.join() !== COLUMNS.join()) {
+    throw new DamagedFile(`the first line of tracker.csv should be ${COLUMNS.join()}`);
+  }
   return lines.map((cells, index) => {
-    const cell = (column: keyof Row) => cells[header.indexOf(column)] ?? "";
-    const status = STATUSES.find((known) => known === cell("status"));
-    const clean_rechecks = Number(cell("clean_rechecks"));
-    // Stop here. Writing back a file we misread would destroy the original.
-    if (!status || !Number.isInteger(clean_rechecks)) {
-      throw new Error(`row ${index + 1} of tracker.csv can't be read, fix it by hand`);
-    }
-    const text = Object.fromEntries(COLUMNS.map((column) => [column, cell(column)]));
-    return { ...(text as unknown as Row), status, clean_rechecks };
+    const row = readRow(cells);
+    if (!row) throw new DamagedFile(`line ${index + 2} of tracker.csv can't be read, fix it by hand`);
+    return row;
   });
+}
+
+function readRow(cells: string[]): Row | undefined {
+  if (cells.length !== COLUMNS.length) return undefined;
+  const text = Object.fromEntries(COLUMNS.map((column, index) => [column, cells[index] ?? ""]));
+  const status = STATUSES.find((known) => known === text.status);
+  const counts = Array.from({ length: CLEAN_RECHECKS_NEEDED + 1 }, (_, count) => String(count));
+  const datesAreFine = DATES.every((column) => text[column] === "" || isDate(text[column] ?? ""));
+  if (!status || !text.person_id || !text.site || !datesAreFine) return undefined;
+  if (!counts.includes(text.clean_rechecks ?? "")) return undefined;
+  return { ...(text as unknown as Row), status, clean_rechecks: Number(text.clean_rechecks) };
 }
 
 function writeRows(vault: Vault, rows: readonly Row[]): void {
